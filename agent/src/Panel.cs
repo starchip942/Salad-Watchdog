@@ -107,7 +107,7 @@ namespace GpuWatchdog
                             { "importSteam", s.ImportSteam }, { "importGameFolders", s.ImportGameFolders },
                             { "screenOffDelaySec", s.ScreenOffDelaySec }, { "screenOffEvenIfLightsFail", s.ScreenOffEvenIfLightsFail },
                             { "showEarningsOnWebsite", s.ShowEarningsOnWebsite }, { "viewRequiresPassword", s.ViewRequiresPassword },
-                            { "startHiddenInTray", s.StartHiddenInTray }, { "chopOnStartup", s.ChopOnStartup }, { "hideSaladTrayIcon", s.HideSaladTrayIcon }, { "sampleSecondsIdle", s.SampleSecondsIdle },
+                            { "startWithWindows", Autostart.IsOn() ?? false }, { "startHiddenInTray", s.StartHiddenInTray }, { "chopOnStartup", s.ChopOnStartup }, { "hideSaladTrayIcon", s.HideSaladTrayIcon }, { "sampleSecondsIdle", s.SampleSecondsIdle },
                             { "autoOffEnabled", s.AutoOffEnabled }, { "autoOffTime", s.AutoOffTime }, { "autoOffWarnMinutes", s.AutoOffWarnMinutes },
                             { "relayUrl", s.RelayUrl }, { "dataFolder", Paths.Root } } },
                         { "hold", a.Hold }, { "pausedForGame", a.PausedForGame }, { "oldWatchdog", a.OldWatchdogRunning }, { "pauseUnsupported", a.PauseUnsupported },
@@ -232,6 +232,10 @@ namespace GpuWatchdog
             bool vr = s.ViewRequiresPassword;
             s.ViewRequiresPassword = B("viewRequiresPassword", s.ViewRequiresPassword);
             s.StartHiddenInTray = B("startHiddenInTray", s.StartHiddenInTray);
+            // start with Windows: lives in Task Scheduler, not in the config file
+            string autostartError = null;
+            var sw = Json.Bool(a, "startWithWindows");
+            if (sw != null && sw.Value != (Autostart.IsOn() ?? false)) { changes.Add("startWithWindows"); autostartError = Autostart.Set(sw.Value); }
             s.ChopOnStartup = B("chopOnStartup", s.ChopOnStartup);
             bool hadTray = s.HideSaladTrayIcon;
             s.HideSaladTrayIcon = B("hideSaladTrayIcon", s.HideSaladTrayIcon);
@@ -259,6 +263,7 @@ namespace GpuWatchdog
             if (changes.Contains("importSteam") || changes.Contains("importGameFolders")) Games.Rescan(true);
             if (vr != s.ViewRequiresPassword) Agent.I.Relay.Send(new Dictionary<string, object> { { "type", "info" }, { "viewRequiresPassword", s.ViewRequiresPassword } });
             Agent.I.SendTelemetry();
+            if (autostartError != null) { Log.Error(autostartError); return (false, autostartError); }
             return (true, "Saved.");
         }
 
